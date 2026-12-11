@@ -27,7 +27,10 @@ Click the **Winamp** button in Spotify's playbar, and a small Winamp window open
 
 ## Install
 
-**From this repository (recommended, Windows)**
+- **Windows:** the manual install from this repository is best. It gets you everything.
+- **macOS and Linux:** the Spicetify Marketplace is best. The install scripts and the visualizer helper are Windows-only.
+
+**Windows: install from this repository (best for Windows)**
 
 This gets you everything: the player, the visualizer helper and the skins folder.
 
@@ -35,12 +38,14 @@ This gets you everything: the player, the visualizer helper and the skins folder
 2. Double-click **install.cmd**. It copies `winamp.js` into Spicetify's Extensions folder, turns it on, runs `spicetify apply`, and copies your skins folder into Spotify.
 3. Optional: double-click **install-visualizer-helper.cmd** for a visualizer that moves to the actual music ([details below](#the-visualizer-helper-optional)).
 
-**From the Spicetify Marketplace**
+**macOS and Linux: install from the Spicetify Marketplace (best for macOS and Linux)**
 
 1. In Spotify, open the **Marketplace**, go to **Extensions** and search for **Winamp for Spotify**.
 2. Click **Install**.
 
-This gives you the player only. The visualizer helper and the skins folder need files from this repository: download it as in step 1 above, then run only **install-visualizer-helper.cmd** and/or **sync-skins.cmd**. Don't run install.cmd, or you'll have the extension twice.
+This gives you the player. Load skins with right-click → **Skins → Load Skin…**. Without the Windows-only helper, the visualizer imitates the music and the player window stays above other windows.
+
+If you're on Windows and installed from the Marketplace anyway, you can still add the helper and the skins folder: download this repository as in step 1 above, then run only **install-visualizer-helper.cmd** and/or **sync-skins.cmd**. Don't run install.cmd, or you'll have the extension twice.
 
 Install it from only one place, the Marketplace or this repository, not both.
 
