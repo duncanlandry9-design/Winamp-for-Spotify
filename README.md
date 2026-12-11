@@ -27,18 +27,20 @@ Click the **Winamp** button in Spotify's playbar, and a small Winamp window open
 
 ## Install
 
-**From the Spicetify Marketplace (easiest)**
+**From this repository (recommended, Windows)**
 
-1. In Spotify, open the **Marketplace**, go to **Extensions** and search for **Winamp for Spotify**.
-2. Click **Install**.
-
-This gives you the full player. The visualizer helper and the skins folder (both explained below) need files from this repository: download it as in step 1 below, then run only **install-visualizer-helper.cmd** and/or **sync-skins.cmd**. Don't run install.cmd, or you'll have the extension twice.
-
-**From this repository (Windows)**
+This gets you everything: the player, the visualizer helper and the skins folder.
 
 1. Download this repository (**Code → Download ZIP**) and unzip it somewhere you'll keep it, for example `Documents\Winamp for Spotify`.
 2. Double-click **install.cmd**. It copies `winamp.js` into Spicetify's Extensions folder, turns it on, runs `spicetify apply`, and copies your skins folder into Spotify.
 3. Optional: double-click **install-visualizer-helper.cmd** for a visualizer that moves to the actual music ([details below](#the-visualizer-helper-optional)).
+
+**From the Spicetify Marketplace**
+
+1. In Spotify, open the **Marketplace**, go to **Extensions** and search for **Winamp for Spotify**.
+2. Click **Install**.
+
+This gives you the player only. The visualizer helper and the skins folder need files from this repository: download it as in step 1 above, then run only **install-visualizer-helper.cmd** and/or **sync-skins.cmd**. Don't run install.cmd, or you'll have the extension twice.
 
 Install it from only one place, the Marketplace or this repository, not both.
 
@@ -81,7 +83,7 @@ Open or close the player with the **Winamp** button at the right of Spotify's pl
 
 ## Skins
 
-The default skin is **Midnight Amp**, made for this project. Any classic **Winamp 2** skin works: a file ending in **`.wsz`** (newer Winamp 3 and 5 "modern" skins, `.wal`, don't). You can find thousands at the [Winamp Skin Museum](https://skins.webamp.org): open a skin there and use its download button to get the `.wsz` file.
+The player opens with Winamp's own classic skin. Any classic **Winamp 2** skin works: a file ending in **`.wsz`** (newer Winamp 3 and 5 "modern" skins, `.wal`, don't). You can find thousands at the [Winamp Skin Museum](https://skins.webamp.org): open a skin there and use its download button to get the `.wsz` file.
 
 **Use your own skin (any install, including the Marketplace)**
 
@@ -89,7 +91,7 @@ The default skin is **Midnight Amp**, made for this project. Any classic **Winam
 2. Open the Winamp player, **right-click** anywhere on it and choose **Skins → Load Skin…**, then pick the file. Or drag the `.wsz` file onto the player.
 3. That's it. The player remembers this skin and opens with it next time. Loading another skin replaces it.
 
-To go back to the default, right-click → **Skins → Midnight Amp (default)**. **Skins → `<Base Skin>`** is Winamp's original look.
+To go back to the classic skin, right-click → **Skins → `<Base Skin>`**.
 
 **Keep a collection of skins in the menu (installed from this repository)**
 
@@ -320,7 +322,6 @@ Everything is in `source/`:
 - `source/extension`: the extension (TypeScript). Run `npm ci`, then `node build.mjs`, and copy `dist/winamp.js` to the repository root.
 - `source/helper`: the visualizer helper (Go, standard library only). In that folder, build it into the repository root with:
   `go build -trimpath -ldflags "-s -w -H windowsgui" -o ../../WinampVisHelper.exe .`
-- `source/skin/make_skin.py`: generates the Midnight Amp skin (needs Python with Pillow).
 
 ## License
 

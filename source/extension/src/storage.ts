@@ -17,8 +17,8 @@ export interface Prefs {
   doubled?: boolean;
   followContext?: boolean;
   synthVis?: boolean;
-  /** Which skin to show on open: our default, Webamp's classic base, or the saved .wsz. */
-  skin?: "default" | "base" | "custom";
+  /** Which skin to show on open: Webamp's classic base skin, or the saved .wsz. */
+  skin?: "base" | "custom";
   /** Zoom of the whole player (dragging the window edge, or +/- keys). */
   scale?: number;
   /** The visualizer helper has connected at least once on this PC. */

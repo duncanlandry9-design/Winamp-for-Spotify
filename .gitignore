@@ -1,7 +1,6 @@
 # Build output and dependencies (rebuild with: cd source/extension && npm ci && node build.mjs)
 node_modules/
 source/extension/dist/
-source/extension/src/defaultSkin.ts
 
 # Your own skins stay local: they belong to their authors.
 skins/*
@@ -12,4 +11,3 @@ skins/*
 source/extension/tests/
 source/helper/capture_other.go
 CLAUDE.md
-Winamp for Spotify - How It Works.pdf

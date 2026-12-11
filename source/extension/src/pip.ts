@@ -9,7 +9,6 @@ import { SampleAnalyser, HelperClient } from "./vis";
 import { LibraryOverlay, type PlaylistStyle } from "./library";
 import { WINAMP_BANDS, sliderToDb, dbToSlider, winampToSpotifyGains, spotifyToWinampDb, type SpotifyFilter } from "./eq";
 import { loadPrefs, savePrefs, saveSkin, loadSkin, type Prefs } from "./storage";
-import { DEFAULT_SKIN_B64, DEFAULT_SKIN_NAME } from "./defaultSkin";
 
 // Webamp's lazy bundle (no bundled JSZip / music-metadata / butterchurn).
 // `require` keeps it out of module init so the main Spotify window never
@@ -62,13 +61,6 @@ function toWebampTrack(t: SpTrack) {
     defaultName: t.artist ? `${t.artist} - ${t.title}` : t.title,
     metaData: { artist: t.artist || null, title: t.title || null, album: t.album || null, albumArtUrl: null },
   };
-}
-
-function b64ToBlob(b64: string, type: string): Blob {
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new Blob([bytes], { type });
 }
 
 /** Pixel bounding box of the open Webamp windows, from Webamp's own state. */
@@ -187,8 +179,6 @@ export async function runPlayer(win: Window & typeof globalThis, host: Host): Pr
   doc.body.appendChild(container);
 
   // ---------------------------------------------------------------- skins
-  const defaultSkinUrl = URL.createObjectURL(b64ToBlob(DEFAULT_SKIN_B64, "application/zip"));
-  disposers.push(() => URL.revokeObjectURL(defaultSkinUrl));
   let pendingSkin: Blob | null = null;
   const jszipWrapper = {
     loadAsync: async (data: any, opts?: any) => {
@@ -198,9 +188,6 @@ export async function runPlayer(win: Window & typeof globalThis, host: Host): Pr
       return JSZip.loadAsync(blob, opts);
     },
   };
-  const defaultSkinSize = Math.floor((DEFAULT_SKIN_B64.length * 3) / 4) - (DEFAULT_SKIN_B64.endsWith("==") ? 2 : DEFAULT_SKIN_B64.endsWith("=") ? 1 : 0);
-  // Lets us tell "user picked our default skin" from "user loaded a .wsz file".
-  const isDefaultBlob = (b: Blob | null) => !!b && b.size === defaultSkinSize;
   // Skins from the project's skins folder, copied into Spotify by sync-skins.cmd
   // (a page can't list folders, so the script writes index.json). Absent: just none.
   // Fetched alongside the saved skin so start-up waits for one round trip, not two.
@@ -215,6 +202,7 @@ export async function runPlayer(win: Window & typeof globalThis, host: Host): Pr
   const savedSkinUrl = savedSkin ? URL.createObjectURL(savedSkin) : null;
   if (savedSkinUrl) disposers.push(() => URL.revokeObjectURL(savedSkinUrl));
   const setSkinPref = (skin: Prefs["skin"]) => savePrefs({ ...loadPrefs(), skin });
+  let restoringSkin = !!savedSkin;
   const extraSkins = (Array.isArray(folderSkins) ? folderSkins : [])
     .filter((n): n is string => typeof n === "string" && /\.wsz$/i.test(n))
     .map((n) => ({ url: skinDir + encodeURIComponent(n), name: n.slice(0, -4) }));
@@ -425,9 +413,11 @@ export async function runPlayer(win: Window & typeof globalThis, host: Host): Pr
       case "SET_SKIN_DATA": {
         const blob = pendingSkin;
         pendingSkin = null;
-        if (!blob || isDefaultBlob(blob)) {
-          setSkinPref("default");
-        } else if (blob !== savedSkin) {
+        // A loaded .wsz (file, drag-and-drop or skins folder) becomes the saved
+        // skin; the first load of a session may just be the saved one being restored.
+        const restored = restoringSkin && blob?.size === savedSkin?.size;
+        restoringSkin = false;
+        if (blob && !restored) {
           setSkinPref("custom");
           void saveSkin(blob).catch((e) => console.warn("[winamp] could not save skin", e));
         }
@@ -442,8 +432,9 @@ export async function runPlayer(win: Window & typeof globalThis, host: Host): Pr
   };
 
   webamp = new Webamp({
-    ...(prefs.skin === "base" ? {} : { initialSkin: { url: savedSkinUrl ?? defaultSkinUrl } }),
-    availableSkins: [{ url: defaultSkinUrl, name: DEFAULT_SKIN_NAME }, ...extraSkins],
+    // No initialSkin = Webamp's built-in classic Winamp skin, the default.
+    ...(savedSkinUrl ? { initialSkin: { url: savedSkinUrl } } : {}),
+    availableSkins: extraSkins,
     windowLayout: defaultLayout(prefs),
     // Webamp's option name is misleading: true *starts* in double-size mode.
     enableDoubleSizeMode: !!prefs.doubled,
