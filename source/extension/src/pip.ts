@@ -499,16 +499,19 @@ export async function runPlayer(win: Window & typeof globalThis, host: Host): Pr
     });
   }
 
+  // Each load takes a number; a slower, older load that finishes later is dropped.
+  let loadSeq = 0;
   async function loadContext(uri: string, playNow: boolean, byUser = false) {
+    const seq = ++loadSeq;
     let tracks: SpTrack[];
     try {
       tracks = uri === "queue" ? await sp.queueTracks() : await sp.contextTracks(uri);
     } catch (e) {
       console.error("[winamp] could not load", uri, e);
-      S?.showNotification?.("Winamp: could not load that list", true);
+      if (seq === loadSeq) S?.showNotification?.("Winamp: could not load that list", true);
       return;
     }
-    if (disposed) return;
+    if (disposed || seq !== loadSeq) return;
     loadedContext = uri === "queue" ? null : uri;
     if (byUser) pinnedCtx = playNow ? undefined : sp.state().contextUri;
     mirror(() => dispatch({ type: "REMOVE_ALL_TRACKS" }));
@@ -679,7 +682,7 @@ export async function runPlayer(win: Window & typeof globalThis, host: Host): Pr
     if (!uri || uri === analysisFor) return;
     analysisFor = uri;
     analyser.analysis = null;
-    if (prefs.synthVis === false || !uri.startsWith("spotify:track:") || typeof S.getAudioData !== "function") return;
+    if (!uri.startsWith("spotify:track:") || typeof S.getAudioData !== "function") return;
     S.getAudioData(uri)
       .then((a: any) => {
         if (analysisFor === uri && a?.segments?.length) analyser.analysis = a;
@@ -928,7 +931,6 @@ export async function runPlayer(win: Window & typeof globalThis, host: Host): Pr
       queueFit();
     }
   };
-  (win as any).__wspSetScale = setScale;
   let userResizeAt = 0;
   const fit = () => {
     fitQueued = false;
@@ -1130,7 +1132,6 @@ export async function runPlayer(win: Window & typeof globalThis, host: Host): Pr
     }
     host.onClosed();
   }
-  (win as any).__wspTeardown = teardown;
   // Expose for debugging from DevTools in the player window.
   (win as any).__wsp = { fitLog, webamp, sp, analyser, loadContext, openLibrary, setFollowContext: (v: boolean) => (followContext = v) };
 }

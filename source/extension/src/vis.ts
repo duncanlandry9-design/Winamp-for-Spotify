@@ -38,8 +38,6 @@ interface Analysis {
 export class SampleAnalyser {
   fftSize = 1024;
   smoothingTimeConstant = 0;
-  minDecibels = -100;
-  maxDecibels = -30;
   readonly sampleRate = HELPER_RATE;
 
   private ring = new Float32Array(RING);
@@ -137,12 +135,6 @@ export class SampleAnalyser {
   }
 
   // Only here so the object also satisfies code that pokes these.
-  getByteFrequencyData(arr: Uint8Array) {
-    arr.fill(0);
-  }
-  getFloatFrequencyData(arr: Float32Array) {
-    arr.fill(-Infinity);
-  }
   connect() {}
   disconnect() {}
 

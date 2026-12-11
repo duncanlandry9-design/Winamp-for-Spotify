@@ -18,7 +18,6 @@ import (
 	"log"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,9 +26,10 @@ import (
 )
 
 const (
-	listenAddr  = "127.0.0.1:47201"
-	wsGUID      = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
-	frameTarget = 1024 // samples per WebSocket message (~23 ms at 44.1 kHz)
+	listenAddr       = "127.0.0.1:47201"
+	wsGUID           = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+	frameTarget      = 1024 // samples per WebSocket message (~23 ms at 44.1 kHz)
+	spotifyAppOrigin = "https://xpui.app.spotify.com"
 )
 
 var anyOrigin = flag.Bool("any-origin", false, "accept WebSocket connections from any page (debugging only)")
@@ -116,12 +116,8 @@ func originAllowed(origin string) bool {
 	if *anyOrigin {
 		return true
 	}
-	u, err := url.Parse(origin)
-	if err != nil {
-		return false
-	}
-	host := strings.ToLower(u.Hostname())
-	return host == "spotify.com" || strings.HasSuffix(host, ".spotify.com")
+	// Only Spotify's desktop app (its xpui page), not every spotify.com website.
+	return origin == spotifyAppOrigin
 }
 
 func (h *hub) serveWS(w http.ResponseWriter, r *http.Request) {

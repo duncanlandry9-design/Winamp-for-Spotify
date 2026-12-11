@@ -11,3 +11,4 @@ skins/*
 source/extension/tests/
 source/helper/capture_other.go
 CLAUDE.md
+source/helper/main_test.go

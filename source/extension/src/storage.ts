@@ -16,7 +16,6 @@ export interface Prefs {
   windows?: Partial<Record<"main" | "equalizer" | "playlist", WindowPrefs>>;
   doubled?: boolean;
   followContext?: boolean;
-  synthVis?: boolean;
   /** Which skin to show on open: Webamp's classic base skin, or the saved .wsz. */
   skin?: "base" | "custom";
   /** Zoom of the whole player (dragging the window edge, or +/- keys). */
