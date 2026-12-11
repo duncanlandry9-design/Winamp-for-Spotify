@@ -1,0 +1,10 @@
+[
+  {
+    "name": "Winamp for Spotify",
+    "description": "The classic Winamp 2 player, with real .wsz skins, equalizer, visualizer and playlist, in its own window, controlling Spotify.",
+    "preview": "preview.png",
+    "main": "winamp.js",
+    "readme": "README.md",
+    "tags": ["winamp", "webamp", "player", "skins", "equalizer", "visualizer"]
+  }
+]

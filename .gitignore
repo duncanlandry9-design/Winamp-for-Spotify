@@ -1,0 +1,15 @@
+# Build output and dependencies (rebuild with: cd source/extension && npm ci && node build.mjs)
+node_modules/
+source/extension/dist/
+source/extension/src/defaultSkin.ts
+
+# Your own skins stay local: they belong to their authors.
+skins/*
+!skins/README.md
+
+# Development only: tests, the helper's non-Windows test build, and dev notes.
+# Kept on the developer's PC, never published.
+source/extension/tests/
+source/helper/capture_other.go
+CLAUDE.md
+Winamp for Spotify - How It Works.pdf
