@@ -322,8 +322,8 @@ func setupLog() {
 }
 
 func main() {
-	install := flag.Bool("install", false, "copy to %LOCALAPPDATA%\\WinampForSpotify and register the winampvis:// launcher")
-	uninstall := flag.Bool("uninstall", false, "remove the winampvis:// launcher")
+	install := flag.Bool("install", false, "copy to %LOCALAPPDATA%\\WinampForSpotify and start it with Windows")
+	uninstall := flag.Bool("uninstall", false, "stop starting it with Windows")
 	flag.Parse()
 
 	if *install {
@@ -343,8 +343,7 @@ func main() {
 		return
 	}
 	log.Printf("WinampVisHelper listening on ws://%s/ (args %q)", listenAddr, flag.Args())
-	// Started by the player (via winampvis://); leave when Spotify closes.
-	go watchSpotify()
+	// Starts with Windows and stays up, idle until the player connects.
 	h := newHub()
 	srv := &http.Server{Handler: http.HandlerFunc(h.serveWS), ReadHeaderTimeout: 5 * time.Second}
 	log.Fatal(srv.Serve(ln))

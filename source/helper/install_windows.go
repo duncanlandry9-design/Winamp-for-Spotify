@@ -129,35 +129,27 @@ func doInstall() {
 			return
 		}
 	}
-	// winampvis:// launcher: the Winamp player opens this link to start the helper.
-	for _, kv := range [][3]string{
-		{protoKey, "", "URL:Winamp for Spotify visualizer helper"},
-		{protoKey, "URL Protocol", ""},
-		{protoKey + `\shell\open\command`, "", `"` + dst + `" "%1"`},
-	} {
-		if err := setString(kv[0], kv[1], kv[2]); err != nil {
-			msg("Could not register the winampvis:// launcher: "+err.Error(), true)
-			return
-		}
+	// Start with Windows: Spotify can't start it (it drops custom links).
+	if err := setString(runKey, runValue, `"`+dst+`"`); err != nil {
+		msg("Could not register the helper to start with Windows: "+err.Error(), true)
+		return
 	}
-	// Older versions started with Windows; that's no longer needed.
-	deleteValue(runKey, runValue)
+	// Older versions registered a winampvis:// launcher that never worked.
+	deleteTree(protoKey)
 
 	started := ""
-	if spotifyRootPID() != 0 {
-		cmd := exec.Command(dst)
-		if err := cmd.Start(); err == nil {
-			_ = cmd.Process.Release()
-			started = "\n\nSpotify is running, so the helper has been started now."
-		}
+	cmd := exec.Command(dst)
+	if err := cmd.Start(); err == nil {
+		_ = cmd.Process.Release()
+		started = " It is running now."
 	}
-	msg(fmt.Sprintf("Installed.\n\nThe helper now starts when you open the Winamp player and exits when you close Spotify. It no longer starts with Windows.%s\n\nLocation: %s", started, dst), false)
+	msg(fmt.Sprintf("Installed.\n\nThe helper now starts with Windows and waits quietly in the background. It only listens to Spotify while the Winamp player is open.%s\n\nLocation: %s", started, dst), false)
 }
 
 func doUninstall() {
-	deleteTree(protoKey)
+	deleteTree(protoKey) // left by older versions
 	deleteValue(runKey, runValue)
-	msg("Removed the visualizer helper's launcher and startup entry.\n\nYou can delete this folder:\n"+dataDir(), false)
+	msg("The visualizer helper no longer starts with Windows.\n\nYou can delete this folder:\n"+dataDir(), false)
 }
 
 func sameFile(a, b string) bool {

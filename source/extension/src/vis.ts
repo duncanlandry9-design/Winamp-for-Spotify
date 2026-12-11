@@ -249,10 +249,6 @@ export class HelperClient {
     private onStatus: (connected: boolean) => void,
   ) {}
 
-  get connected() {
-    return this.ws?.readyState === 1;
-  }
-
   /** Send a small JSON message (window settings) to the helper. */
   send(msg: object): boolean {
     if (this.ws?.readyState !== 1) return false;
@@ -297,18 +293,6 @@ export class HelperClient {
     ws.onerror = () => {
       /* onclose follows */
     };
-  }
-
-  /** Try connecting again soon (e.g. right after launching the helper). */
-  kick(afterMs: number) {
-    if (this.stopped || this.ws) return;
-    if (this.timer != null) this.win.clearTimeout(this.timer);
-    this.timer = null;
-    this.delay = 1000;
-    this.timer = this.win.setTimeout(() => {
-      this.timer = null;
-      this.connect();
-    }, afterMs);
   }
 
   private retry() {

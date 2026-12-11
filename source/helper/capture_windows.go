@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"os"
 	"runtime"
 	"strings"
 	"sync"
@@ -552,26 +551,6 @@ func captureLoop(stop <-chan struct{}, emit func([]int16)) {
 		if waitStop(stop, 500*time.Millisecond) {
 			return
 		}
-	}
-}
-
-// watchSpotify exits the helper once Spotify has been closed: checked every
-// 3 s, after a 15 s grace period, and only after two misses in a row so a
-// Spotify restart/update doesn't kill it.
-func watchSpotify() {
-	time.Sleep(15 * time.Second)
-	missing := 0
-	for {
-		if spotifyRootPID() == 0 {
-			missing++
-		} else {
-			missing = 0
-		}
-		if missing >= 2 {
-			log.Printf("Spotify is closed; exiting")
-			os.Exit(0)
-		}
-		time.Sleep(3 * time.Second)
 	}
 }
 

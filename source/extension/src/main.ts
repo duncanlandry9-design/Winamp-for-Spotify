@@ -45,24 +45,6 @@ export function runMain(scriptSrc: string | null) {
 
   const S = () => w.Spicetify;
 
-  // Hand the winampvis:// link to Windows from a hidden frame, so Spotify's
-  // own page never navigates away. Once per Spotify session is enough: the
-  // helper then keeps running until Spotify closes.
-  let launched = false;
-  function launchHelper() {
-    if (launched) return;
-    launched = true;
-    try {
-      const f = document.createElement("iframe");
-      f.style.display = "none";
-      f.src = "winampvis://start";
-      document.body.appendChild(f);
-      setTimeout(() => f.remove(), 3000);
-    } catch (e) {
-      console.warn("[winamp] could not launch the visualizer helper", e);
-    }
-  }
-
   async function open() {
     const Sp = S();
     if (pip && !pip.closed) {
@@ -90,7 +72,6 @@ export function runMain(scriptSrc: string | null) {
           if (pip === win) pip = null;
           if (button) button.active = false;
         },
-        launchHelper,
       };
       (win as any).__WSP_HOST__ = host;
       const s = win.document.createElement("script");

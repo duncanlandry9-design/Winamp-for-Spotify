@@ -16,6 +16,7 @@ Click the **Winamp** button in Spotify's playbar, and a small Winamp window open
 - [Good to know](#good-to-know)
 - [Troubleshooting](#troubleshooting)
 - [Uninstall](#uninstall)
+- [What the scripts do](#what-the-scripts-do)
 - [Building from source](#building-from-source)
 - [License](#license)
 
@@ -31,7 +32,7 @@ Click the **Winamp** button in Spotify's playbar, and a small Winamp window open
 1. In Spotify, open the **Marketplace**, go to **Extensions** and search for **Winamp for Spotify**.
 2. Click **Install**.
 
-This gives you the full player. The visualizer helper and the skins folder (both explained below) need the files from this repository, so also follow the steps below if you want them.
+This gives you the full player. The visualizer helper and the skins folder (both explained below) need files from this repository: download it as in step 1 below, then run only **install-visualizer-helper.cmd** and/or **sync-skins.cmd**. Don't run install.cmd, or you'll have the extension twice.
 
 **From this repository (Windows)**
 
@@ -66,13 +67,13 @@ Open or close the player with the **Winamp** button at the right of Spotify's pl
 - **Ctrl+D** is Winamp's double-size mode.
 - Your layout, size and skin are remembered for next time.
 
-**Keyboard shortcuts** (the classic Winamp ones)
+**Keyboard shortcuts** (the classic Winamp ones). They work while the Winamp window is the active window: click it first.
 
 | Key | Action | Key | Action |
 |---|---|---|---|
 | Z | Previous | L | Media library |
 | X | Play (restarts if already playing) | H | Like / unlike |
-| C | Pause | T | Always on top on/off |
+| C | Pause | T | Always on top on/off (needs the helper) |
 | V | Stop | S | Shuffle |
 | B | Next | R | Repeat |
 | ← / → | Seek 5 seconds | ↑ / ↓ | Volume |
@@ -96,7 +97,7 @@ To go back to the default, right-click → **Skins → Midnight Amp (default)**.
 2. Double-click **sync-skins.cmd**.
 3. Close and reopen the Winamp player. Your skins are now listed under right-click → **Skins**, ready to pick any time.
 
-Do step 2 again whenever you add or remove skins, and after `spicetify apply` or a Spotify update (install.cmd does it for you).
+Do step 2 again whenever you add or remove skins, and after `spicetify apply` or a Spotify update. Running install.cmd also does it.
 
 Why the extra step? The player runs inside Spotify, which works like a web page and can't look into folders on your PC. `sync-skins.cmd` copies the skins into Spotify's own files, where the player can reach them, and `spicetify apply` and Spotify updates reset those files.
 
@@ -108,16 +109,16 @@ Skins in the skins folder stay on your PC: they're never uploaded if you share o
 
 **How it works, in plain terms:**
 
-1. When you open the Winamp player, it asks Windows to start the helper. Install registers a `winampvis://` link for this; it works the same way a `zoom://` link opens Zoom.
+1. Once installed, the helper starts with Windows and waits quietly in the background, using no CPU until you open the Winamp player. You install it once; it keeps working after you close and reopen Spotify or restart your PC.
 2. The helper listens to **Spotify's audio only**: not your microphone, not other apps, nothing else. On older Windows (before Windows 10 version 2004) it can only listen to everything your speakers play.
 3. It hands the sound to the Winamp window through a private connection that exists only inside your own PC. Nothing goes to the internet, and nothing is recorded or saved.
-4. It only listens while the Winamp window is open. When you close Spotify, the helper closes too. It doesn't start with Windows.
+4. It only listens while the Winamp window is open. The rest of the time it just waits for the player to connect.
 
-It also makes **always on top** (the T key) work properly. Without the helper, Spotify keeps its player window above all other windows.
+It also lets the player behave like a normal window: other windows can cover it, and **always on top** (the T key) can be switched on and off. Without the helper, the player window always stays above every other window. That's built into Spotify's pop-out windows, and an extension can't change it.
 
 **Without the helper**, the visualizer imitates the music using Spotify's per-song analysis data (beats, loudness, pitch). If that data isn't available, it stays flat. Everything else works the same.
 
-**Installing it:** double-click **install-visualizer-helper.cmd**. It copies the helper to `%LOCALAPPDATA%\WinampForSpotify` and registers the link. The helper isn't code-signed, so Windows SmartScreen may warn you the first time. Click **More info → Run anyway**. You can check exactly what it does: the full source is in `source/helper`, and it writes a log at `%LOCALAPPDATA%\WinampForSpotify\helper.log`.
+**Installing it:** double-click **install-visualizer-helper.cmd**. It copies the helper to `%LOCALAPPDATA%\WinampForSpotify`, sets it to start with Windows, and starts it right away. The helper isn't code-signed, so Windows SmartScreen may warn you the first time. Click **More info → Run anyway**. You can check exactly what it does: the full source is in `source/helper`, and it writes a log at `%LOCALAPPDATA%\WinampForSpotify\helper.log`.
 
 ## Good to know
 
@@ -133,8 +134,9 @@ It also makes **always on top** (the T key) work properly. Without the helper, S
 | Problem | What to try |
 |---|---|
 | No Winamp button | Run `spicetify apply`. Check that `winamp.js` is listed: `spicetify config extensions`. |
-| Visualizer is flat | Install the helper (above). If it's installed, open Task Manager and check that **WinampVisHelper.exe** is running. If it isn't, start it yourself from `%LOCALAPPDATA%\WinampForSpotify`, then close and reopen the player. |
-| Helper won't start by itself | Spotify may be blocking the `winampvis://` link. Starting `WinampVisHelper.exe` yourself always works, and it still closes with Spotify. |
+| Visualizer is flat | Install the helper (above). If it's installed, open Task Manager and check that **WinampVisHelper.exe** is running. If it isn't, run **install-visualizer-helper.cmd** again. The open player finds it by itself within about 30 seconds, or reopen the player. |
+| Message: "the visualizer helper isn't running" | The helper was installed before but isn't running now (for example, it was closed in Task Manager). Run **install-visualizer-helper.cmd** again. |
+| Player stays above every window | The helper isn't running. Run **install-visualizer-helper.cmd** again (it also restarts the helper), then reopen the player. |
 | Skins from the folder don't show | Run `sync-skins.cmd`, then reopen the player. Needed again after `spicetify apply` or a Spotify update. |
 | Equalizer does nothing | Make sure the **ON** button is lit, and use the 6 middle sliders. Spotify's equalizer also needs to be available in Settings → Playback. |
 | Something else | Run `spicetify enable-devtools`, open DevTools in Spotify (Ctrl+Shift+I), and look for messages starting with `[winamp]`. |
@@ -142,15 +144,182 @@ It also makes **always on top** (the T key) work properly. Without the helper, S
 ## Uninstall
 
 - Double-click **uninstall.cmd** to remove the extension, or uninstall it from the Marketplace.
-- Double-click **uninstall-visualizer-helper.cmd** to remove the helper and its link. Then you can delete the `%LOCALAPPDATA%\WinampForSpotify` folder.
+- Double-click **uninstall-visualizer-helper.cmd** to stop the helper and stop it starting with Windows. Then you can delete the `%LOCALAPPDATA%\WinampForSpotify` folder.
+
+## What the scripts do
+
+Every script in this repository, word for word, so you can see exactly what you're running before you double-click it. Click a name to see its code.
+
+**install.cmd**: Runs install.ps1 (the double-click version).
+
+<details>
+<summary>Show install.cmd</summary>
+
+```bat
+@echo off
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1"
+```
+
+</details>
+
+**install.ps1**: Copies `winamp.js` into Spicetify's Extensions folder, adds it to Spicetify's extension list (only if it isn't there yet), runs `spicetify apply`, then runs sync-skins.ps1.
+
+<details>
+<summary>Show install.ps1</summary>
+
+```powershell
+# Installs the Winamp for Spotify extension into Spicetify and re-applies it.
+# Easiest: double-click install.cmd in this folder.
+# (or in a terminal:  powershell -ExecutionPolicy Bypass -File .\install.ps1)
+$ErrorActionPreference = "Stop"
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+
+if (-not (Get-Command spicetify -ErrorAction SilentlyContinue)) {
+    Write-Host "Spicetify isn't on your PATH. Install it first: https://spicetify.app" -ForegroundColor Red
+    Read-Host "Press Enter to exit"; exit 1
+}
+
+$configFile = (spicetify -c).Trim()
+$extDir = Join-Path (Split-Path -Parent $configFile) "Extensions"
+New-Item -ItemType Directory -Force -Path $extDir | Out-Null
+Copy-Item (Join-Path $here "winamp.js") (Join-Path $extDir "winamp.js") -Force
+Write-Host "Copied winamp.js to $extDir"
+
+# Add to the extension list only if it isn't there already.
+$current = (Select-String -Path $configFile -Pattern '^\s*extensions\s*=' | Select-Object -First 1).Line
+if ($current -notmatch '(^|[=|\s])winamp\.js(\||\s|$)') {
+    spicetify config extensions winamp.js
+}
+spicetify apply
+# apply resets Spotify's files, so copy the skins folder in afterwards.
+& (Join-Path $here "sync-skins.ps1")
+
+Write-Host ""
+Write-Host "Done. In Spotify, click the new Winamp button at the right of the playbar (or press Ctrl+Alt+W)." -ForegroundColor Green
+Write-Host "Optional: double-click install-visualizer-helper.cmd for the real-audio visualizer (see README)."
+Read-Host "Press Enter to close"
+```
+
+</details>
+
+**sync-skins.cmd**: Runs sync-skins.ps1 and waits for a key press so you can read the result.
+
+<details>
+<summary>Show sync-skins.cmd</summary>
+
+```bat
+@echo off
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0sync-skins.ps1"
+pause
+```
+
+</details>
+
+**sync-skins.ps1**: Finds Spotify's folder (from Spicetify's settings), clears its `winamp-skins` folder, copies every `.wsz` from the **skins** folder into it, and writes the list of names the player reads.
+
+<details>
+<summary>Show sync-skins.ps1</summary>
+
+```powershell
+# Makes every .wsz in the "skins" folder show up in the Winamp player (right-click > Skins).
+# The player runs inside Spotify and can only read files Spotify serves, so this copies them
+# into Spotify's xpui folder. Run it again after adding skins, and after `spicetify apply`
+# or a Spotify update (both reset that folder). install.cmd runs it too.
+$ErrorActionPreference = "Stop"
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$src = Join-Path $here "skins"
+
+$spotify = Join-Path $env:APPDATA "Spotify"
+if (Get-Command spicetify -ErrorAction SilentlyContinue) {
+    $line = Select-String -Path (spicetify -c).Trim() -Pattern '^\s*spotify_path\s*=\s*(\S.*)$' | Select-Object -First 1
+    if ($line) { $spotify = $line.Matches[0].Groups[1].Value.Trim() }
+}
+$xpui = Join-Path $spotify "Apps\xpui"
+if (-not (Test-Path $xpui -PathType Container)) {
+    Write-Host "Spotify's xpui folder wasn't found at $xpui. Run 'spicetify apply' first, then try again." -ForegroundColor Red
+    exit 1
+}
+
+$dst = Join-Path $xpui "winamp-skins"
+if (Test-Path $dst) { Remove-Item $dst -Recurse -Force }
+New-Item -ItemType Directory -Path $dst | Out-Null
+$names = @(Get-ChildItem -Path $src -Filter *.wsz -File -ErrorAction SilentlyContinue | ForEach-Object {
+    Copy-Item -LiteralPath $_.FullName -Destination $dst
+    $_.Name
+})
+# The player reads this list (a browser page can't list folders). No BOM.
+[IO.File]::WriteAllText((Join-Path $dst "index.json"), (ConvertTo-Json -InputObject $names -Compress))
+Write-Host "Synced $($names.Count) skin(s) to $dst. Reopen the Winamp player to see them under Skins." -ForegroundColor Green
+```
+
+</details>
+
+**uninstall.cmd**: Runs uninstall.ps1.
+
+<details>
+<summary>Show uninstall.cmd</summary>
+
+```bat
+@echo off
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0uninstall.ps1"
+```
+
+</details>
+
+**uninstall.ps1**: Removes `winamp.js` from Spicetify's extension list and Extensions folder, then runs `spicetify apply`.
+
+<details>
+<summary>Show uninstall.ps1</summary>
+
+```powershell
+# Removes the Winamp for Spotify extension from Spicetify.
+$ErrorActionPreference = "Stop"
+$configFile = (spicetify -c).Trim()
+spicetify config extensions winamp.js-
+$ext = Join-Path (Join-Path (Split-Path -Parent $configFile) "Extensions") "winamp.js"
+if (Test-Path $ext) { Remove-Item $ext }
+spicetify apply
+Write-Host "Removed. If you installed the visualizer helper, also double-click uninstall-visualizer-helper.cmd" -ForegroundColor Green
+Read-Host "Press Enter to close"
+```
+
+</details>
+
+**install-visualizer-helper.cmd**: Stops any running copy of the helper, then runs `WinampVisHelper.exe --install`. The install itself happens inside the helper: it copies itself to `%LOCALAPPDATA%\WinampForSpotify`, adds a start-with-Windows entry (`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`, value `WinampVisHelper`), and starts. That code is in `source/helper/install_windows.go`.
+
+<details>
+<summary>Show install-visualizer-helper.cmd</summary>
+
+```bat
+@echo off
+rem Stop an older running copy so it can be replaced.
+taskkill /IM WinampVisHelper.exe /F >nul 2>&1
+timeout /t 1 /nobreak >nul
+"%~dp0WinampVisHelper.exe" --install
+```
+
+</details>
+
+**uninstall-visualizer-helper.cmd**: Runs `WinampVisHelper.exe --uninstall`, which removes the start-with-Windows entry, then stops the helper.
+
+<details>
+<summary>Show uninstall-visualizer-helper.cmd</summary>
+
+```bat
+@echo off
+"%LOCALAPPDATA%\WinampForSpotify\WinampVisHelper.exe" --uninstall
+taskkill /IM WinampVisHelper.exe /F >nul 2>&1
+```
+
+</details>
 
 ## Building from source
 
 Everything is in `source/`:
 
 - `source/extension`: the extension (TypeScript). Run `npm ci`, then `node build.mjs`, and copy `dist/winamp.js` to the repository root.
-- `source/helper`: the visualizer helper (Go, standard library only). Build it with:
-  `go build -trimpath -ldflags "-s -w -H windowsgui" -o WinampVisHelper.exe .`
+- `source/helper`: the visualizer helper (Go, standard library only). In that folder, build it into the repository root with:
+  `go build -trimpath -ldflags "-s -w -H windowsgui" -o ../../WinampVisHelper.exe .`
 - `source/skin/make_skin.py`: generates the Midnight Amp skin (needs Python with Pillow).
 
 ## License

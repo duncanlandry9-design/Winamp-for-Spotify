@@ -5,5 +5,5 @@ spicetify config extensions winamp.js-
 $ext = Join-Path (Join-Path (Split-Path -Parent $configFile) "Extensions") "winamp.js"
 if (Test-Path $ext) { Remove-Item $ext }
 spicetify apply
-Write-Host "Removed. If you installed the visualizer helper, also run:  WinampVisHelper.exe --uninstall" -ForegroundColor Green
+Write-Host "Removed. If you installed the visualizer helper, also double-click uninstall-visualizer-helper.cmd" -ForegroundColor Green
 Read-Host "Press Enter to close"

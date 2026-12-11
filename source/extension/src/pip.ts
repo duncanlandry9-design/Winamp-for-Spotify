@@ -20,8 +20,6 @@ export interface Host {
   Spicetify: any;
   /** Called by the player window when it is torn down. */
   onClosed: () => void;
-  /** Ask Windows to start WinampVisHelper.exe (via its winampvis:// link). */
-  launchHelper?: () => void;
 }
 
 const W = 275;
@@ -81,10 +79,8 @@ export function layoutBounds(state: any): { left: number; top: number; right: nu
   for (const id of WINDOW_IDS) {
     const w = gw[id];
     if (!w?.open) continue;
-    const mult = doubled && w.canDouble ? 2 : 1;
-    const width = (W + (w.size?.[0] ?? 0) * SEG_W) * mult;
-    const height = (w.shade ? SHADE_H : H + (w.size?.[1] ?? 0) * SEG_H) * mult;
-    const b = { left: w.position.x, top: w.position.y, right: w.position.x + width, bottom: w.position.y + height };
+    const width = (W + (w.size?.[0] ?? 0) * SEG_W) * (doubled && w.canDouble ? 2 : 1);
+    const b = { left: w.position.x, top: w.position.y, right: w.position.x + width, bottom: w.position.y + pixelHeight(w, doubled) };
     box = box
       ? { left: Math.min(box.left, b.left), top: Math.min(box.top, b.top), right: Math.max(box.right, b.right), bottom: Math.max(box.bottom, b.bottom) }
       : b;
@@ -171,7 +167,8 @@ export async function runPlayer(win: Window & typeof globalThis, host: Host): Pr
   doc.head.appendChild(baseStyle);
   // The player window is frameless (like Spotify's own miniplayer), so the OS
   // only lets you move it by areas marked as drag regions. Make Winamp's title
-  // bars those regions, and carve the buttons on them back out.
+  // bars those regions, and carve the buttons on them back out. Menus too: a
+  // drag region under an open menu steals the pointer and the menu closes.
   const dragStyle = doc.createElement("style");
   dragStyle.textContent = `
 #webamp #title-bar, #webamp .equalizer-top, #webamp #equalizer-window.shade .draggable,
@@ -181,7 +178,8 @@ export async function runPlayer(win: Window & typeof globalThis, host: Host): Pr
 #webamp .playlist-top-right > *, #webamp #playlist-shade-button, #webamp #playlist-close-button,
 #webamp #playlist-resize-target, #webamp #main-window .actions, #webamp #main-window .actions *,
 #webamp #main-window #eject, #webamp #main-window #position, #webamp #main-window .mini-time,
-.wsp-ov, .wsp-ov * { -webkit-app-region: no-drag; app-region: no-drag; }
+.wsp-ov, .wsp-ov *,
+#webamp-context-menu, #webamp-context-menu * { -webkit-app-region: no-drag; app-region: no-drag; }
 #webamp #title-bar, #webamp .playlist-top, #webamp .equalizer-top { cursor: grab; }`;
   doc.head.appendChild(dragStyle);
   const container = doc.createElement("div");
@@ -475,7 +473,6 @@ export async function runPlayer(win: Window & typeof globalThis, host: Host): Pr
   });
   const store = webamp.store;
   const dispatch = (a: any) => store.dispatch(a);
-  // Our availableSkins entry for the default skin goes through setSkinFromUrl; flag it.
   disposers.push(
     webamp.onClose(() => {
       win.close();
@@ -711,19 +708,12 @@ export async function runPlayer(win: Window & typeof globalThis, host: Host): Pr
   });
   helper.start();
   disposers.push(() => helper.stop());
-  // Not running? Start it through its winampvis:// link (registered by the
-  // helper's installer). It then stays up until Spotify closes.
-  const launchTimer = win.setTimeout(() => {
-    if (disposed || analyser.helperConnected || !host.launchHelper) return;
-    host.launchHelper();
-    helper.kick(800);
-    const warnTimer = win.setTimeout(() => {
-      if (disposed || analyser.helperConnected || !loadPrefs().helperSeen) return;
-      S?.showNotification?.("Winamp: couldn't start the visualizer helper automatically. Run install-visualizer-helper.cmd again, or start WinampVisHelper.exe yourself.", true);
-    }, 10000);
-    disposers.push(() => win.clearTimeout(warnTimer));
-  }, 1200);
-  disposers.push(() => win.clearTimeout(launchTimer));
+  // Used the helper before but it isn't running now (it starts with Windows).
+  const warnTimer = win.setTimeout(() => {
+    if (disposed || analyser.helperConnected || !loadPrefs().helperSeen) return;
+    S?.showNotification?.("Winamp: the visualizer helper isn't running. Run install-visualizer-helper.cmd again to start it.", true);
+  }, 6000);
+  disposers.push(() => win.clearTimeout(warnTimer));
 
   // Marquee messages, like Winamp's "VOLUME: 50%".
   let msgTimer: number | null = null;
