@@ -724,46 +724,28 @@ export async function runPlayer(win: Window & typeof globalThis, host: Host): Pr
 
   // ---- Liked Songs: routed to the skin's own Winamp logo button (bottom right)
   // and the H key. Nothing is drawn over the skin; the marquee confirms.
-  let liked = false;
-  let likedFor: string | null = null;
-  const refreshLiked = async () => {
-    const uri = sp.state().uri;
-    if (!uri || disposed) return;
-    likedFor = uri;
-    const v = uri.startsWith("spotify:track:") ? await sp.isLiked(uri) : false;
-    if (likedFor === uri && !disposed) liked = v;
-  };
+  // Spotify is asked at each press, so a like made with Spotify's own heart counts too.
+  let likeBusy = false;
   const toggleLike = async () => {
     const uri = sp.state().uri;
     if (!uri || !uri.startsWith("spotify:track:")) {
       flash("CAN'T LIKE THIS ITEM");
       return;
     }
-    const next = !liked;
-    liked = next;
-    flash(next ? "SAVED TO LIKED SONGS" : "REMOVED FROM LIKED SONGS");
+    if (likeBusy) return; // a fast second press would read the old state and undo nothing
+    likeBusy = true;
     try {
+      const next = !(await sp.isLiked(uri));
+      if (disposed) return;
+      flash(next ? "SAVED TO LIKED SONGS" : "REMOVED FROM LIKED SONGS");
       await sp.setLiked(uri, next);
     } catch (e) {
       console.warn("[winamp] like failed", e);
-      liked = !next;
       flash("COULDN'T UPDATE LIKED SONGS");
+    } finally {
+      likeBusy = false;
     }
   };
-  let lastLikeUri: string | null = null;
-  disposers.push(
-    sp.onUpdate(() => {
-      const uri = sp.state().uri;
-      if (uri !== lastLikeUri) {
-        lastLikeUri = uri;
-        void refreshLiked();
-      }
-    }),
-  );
-  // Liked from Spotify's own heart: pick that up too.
-  const likePoll = win.setInterval(() => void refreshLiked(), 5000);
-  disposers.push(() => win.clearInterval(likePoll));
-  void refreshLiked();
   win.setTimeout(() => {
     const a = doc.querySelector("#webamp #main-window #about");
     if (a) a.setAttribute("title", "Save to Liked Songs (H)");
