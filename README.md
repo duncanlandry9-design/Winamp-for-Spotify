@@ -145,6 +145,7 @@ It also lets the player behave like a normal window: other windows can cover it,
 | Message: "the visualizer helper isn't running" | The helper was installed before but isn't running now (for example, it was closed in Task Manager). Run **install-visualizer-helper.cmd** again. |
 | Player stays above every window | The helper isn't running. Run **install-visualizer-helper.cmd** again (it also restarts the helper), then reopen the player. |
 | Skins from the folder don't show | Run `sync-skins.cmd`, then reopen the player. Needed again after `spicetify apply` or a Spotify update. |
+| "Failed to download skin" for a skin from the folder | Run `sync-skins.cmd` again, then reopen the player. Older versions copied names with spaces, which Spotify can't serve. |
 | Equalizer does nothing | Make sure the **ON** button is lit, and use the 6 middle sliders. Spotify's equalizer also needs to be available in Settings → Playback. |
 | Something else | Run `spicetify enable-devtools`, open DevTools in Spotify (Ctrl+Shift+I), and look for messages starting with `[winamp]`. |
 
@@ -222,7 +223,7 @@ pause
 
 </details>
 
-**sync-skins.ps1**: Finds Spotify's folder (from Spicetify's settings), clears its `winamp-skins` folder, copies every `.wsz` from the **skins** folder into it, and writes the list of names the player reads.
+**sync-skins.ps1**: Finds Spotify's folder (from Spicetify's settings), clears its `winamp-skins` folder, copies every `.wsz` from the **skins** folder into it under a web-safe name (spaces and other special characters become `_`; the player shows `_` as a space), and writes the list of names the player reads.
 
 <details>
 <summary>Show sync-skins.ps1</summary>
@@ -250,9 +251,16 @@ if (-not (Test-Path $xpui -PathType Container)) {
 $dst = Join-Path $xpui "winamp-skins"
 if (Test-Path $dst) { Remove-Item $dst -Recurse -Force }
 New-Item -ItemType Directory -Path $dst | Out-Null
-$names = @(Get-ChildItem -Path $src -Filter *.wsz -File -ErrorAction SilentlyContinue | ForEach-Object {
-    Copy-Item -LiteralPath $_.FullName -Destination $dst
-    $_.Name
+# Spotify's file server doesn't decode %20 and the like, so each copy gets a web-safe name
+# (anything but letters, digits, . _ - becomes _). The player shows _ as a space.
+$taken = @{}
+$names = @(Get-ChildItem -Path $src -Filter *.wsz -File -ErrorAction SilentlyContinue | Where-Object Extension -eq ".wsz" | ForEach-Object {
+    $base = $_.BaseName -replace '[^A-Za-z0-9._-]', '_'
+    $name = "$base.wsz"; $i = 2
+    while ($taken.ContainsKey($name)) { $name = "$base-$i.wsz"; $i++ }
+    $taken[$name] = $true
+    Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $dst $name)
+    $name
 })
 # The player reads this list (a browser page can't list folders). No BOM.
 [IO.File]::WriteAllText((Join-Path $dst "index.json"), (ConvertTo-Json -InputObject $names -Compress))

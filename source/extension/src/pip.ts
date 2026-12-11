@@ -204,8 +204,9 @@ export async function runPlayer(win: Window & typeof globalThis, host: Host): Pr
   const setSkinPref = (skin: Prefs["skin"]) => savePrefs({ ...loadPrefs(), skin });
   let restoringSkin = !!savedSkin;
   const extraSkins = (Array.isArray(folderSkins) ? folderSkins : [])
-    .filter((n): n is string => typeof n === "string" && /\.wsz$/i.test(n))
-    .map((n) => ({ url: skinDir + encodeURIComponent(n), name: n.slice(0, -4) }));
+    // sync-skins.ps1 writes web-safe names (Spotify's file server doesn't decode %20); anything else is skipped.
+    .filter((n): n is string => typeof n === "string" && /^[\w.-]+\.wsz$/i.test(n))
+    .map((n) => ({ url: skinDir + n, name: n.slice(0, -4).replace(/_/g, " ") }));
 
   // --------------------------------------------------------- media bridge
   const analyser = new SampleAnalyser();

@@ -169,7 +169,12 @@ export class LibraryOverlay {
       for (const e of lib) if (!(e.kind === "collection" && entries.some((x) => x.kind === "collection"))) entries.push(e);
     } catch (err) {
       console.error("[winamp] library load failed", err);
-      if (seq === this.loadSeq) this.listEl.innerHTML = `<div class="wsp-msg">Could not read your library (${String(err).slice(0, 80)}).</div>`;
+      if (seq === this.loadSeq) {
+        const m = this.doc.createElement("div");
+        m.className = "wsp-msg";
+        m.textContent = `Could not read your library (${String(err).slice(0, 80)}).`;
+        this.listEl.replaceChildren(m);
+      }
       return;
     }
     if (seq !== this.loadSeq || !this.root) return;

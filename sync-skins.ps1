@@ -20,9 +20,16 @@ if (-not (Test-Path $xpui -PathType Container)) {
 $dst = Join-Path $xpui "winamp-skins"
 if (Test-Path $dst) { Remove-Item $dst -Recurse -Force }
 New-Item -ItemType Directory -Path $dst | Out-Null
-$names = @(Get-ChildItem -Path $src -Filter *.wsz -File -ErrorAction SilentlyContinue | ForEach-Object {
-    Copy-Item -LiteralPath $_.FullName -Destination $dst
-    $_.Name
+# Spotify's file server doesn't decode %20 and the like, so each copy gets a web-safe name
+# (anything but letters, digits, . _ - becomes _). The player shows _ as a space.
+$taken = @{}
+$names = @(Get-ChildItem -Path $src -Filter *.wsz -File -ErrorAction SilentlyContinue | Where-Object Extension -eq ".wsz" | ForEach-Object {
+    $base = $_.BaseName -replace '[^A-Za-z0-9._-]', '_'
+    $name = "$base.wsz"; $i = 2
+    while ($taken.ContainsKey($name)) { $name = "$base-$i.wsz"; $i++ }
+    $taken[$name] = $true
+    Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $dst $name)
+    $name
 })
 # The player reads this list (a browser page can't list folders). No BOM.
 [IO.File]::WriteAllText((Join-Path $dst "index.json"), (ConvertTo-Json -InputObject $names -Compress))
