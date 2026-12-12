@@ -15,7 +15,6 @@ export interface WindowPrefs {
 export interface Prefs {
   windows?: Partial<Record<"main" | "equalizer" | "playlist", WindowPrefs>>;
   doubled?: boolean;
-  followContext?: boolean;
   /** Which skin to show on open: Webamp's classic base skin, or the saved .wsz. */
   skin?: "base" | "custom";
   /** Zoom of the whole player (dragging the window edge, or +/- keys). */
@@ -55,13 +54,12 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
-export async function saveSkin(blob: Blob | null): Promise<void> {
+export async function saveSkin(blob: Blob): Promise<void> {
   const db = await openDb();
   try {
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE, "readwrite");
-      if (blob) tx.objectStore(STORE).put(blob, "current");
-      else tx.objectStore(STORE).delete("current");
+      tx.objectStore(STORE).put(blob, "current");
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error);

@@ -28,6 +28,7 @@ const SEG_H = 29;
 const SHADE_H = 14;
 const REF_TAG = "#wsp=";
 const MAX_SKIN_BYTES = 20 * 1024 * 1024;
+const MAX_SKIN_UNPACKED = 50 * 1024 * 1024;
 
 type WindowId = "main" | "equalizer" | "playlist";
 const WINDOW_IDS: WindowId[] = ["main", "equalizer", "playlist"];
@@ -191,9 +192,14 @@ export async function runPlayer(win: Window & typeof globalThis, host: Host): Pr
       // Real skins are under 1 MB; refuse huge files before unzipping them in
       // a window that holds the Spotify session.
       if (blob.size > MAX_SKIN_BYTES) throw new Error(`Skin file too large (${Math.round(blob.size / 1048576)} MB, limit 20 MB)`);
-      pendingSkin = blob;
       const JSZip = require("jszip");
-      return JSZip.loadAsync(blob, opts);
+      const zip = await JSZip.loadAsync(blob, opts);
+      // A small zip can unpack to gigabytes: check the sizes it declares before Webamp unpacks anything.
+      let unpacked = 0;
+      zip.forEach((_: string, f: any) => (unpacked += f._data?.uncompressedSize ?? 0));
+      if (unpacked > MAX_SKIN_UNPACKED) throw new Error(`Skin unpacks too large (${Math.round(unpacked / 1048576)} MB, limit 50 MB)`);
+      pendingSkin = blob;
+      return zip;
     },
   };
   // Skins from the project's skins folder, copied into Spotify by sync-skins.cmd
@@ -399,7 +405,6 @@ export async function runPlayer(win: Window & typeof globalThis, host: Host): Pr
   };
 
   let loadedContext: string | null = null;
-  let followContext = prefs.followContext !== false;
   // After the user loads a list by hand, don't auto-replace it until Spotify
   // starts playing from a different context.
   let pinnedCtx: string | null | undefined = undefined;
@@ -560,7 +565,7 @@ export async function runPlayer(win: Window & typeof globalThis, host: Host): Pr
     const ctx = st.contextUri;
     const loadable = !!ctx && /:(playlist|album):|:collection$/.test(ctx);
     if (pinnedCtx !== undefined && ctx !== pinnedCtx) pinnedCtx = undefined;
-    if (followContext && loadable && pinnedCtx === undefined && ctx !== loadedContext && contextLoading !== ctx) {
+    if (loadable && pinnedCtx === undefined && ctx !== loadedContext && contextLoading !== ctx) {
       contextLoading = ctx;
       void loadContext(ctx!, false).finally(() => {
         if (contextLoading === ctx) contextLoading = null;
@@ -595,8 +600,9 @@ export async function runPlayer(win: Window & typeof globalThis, host: Host): Pr
         artist: wt.metaData.artist,
         title: wt.metaData.title,
         album: wt.metaData.album,
+        // Webamp's own defaults; the middleware swaps in Spotify's quality when known.
         sampleRate: 44000,
-        bitrate: 320000,
+        bitrate: 192000,
         numberOfChannels: 2,
       });
       dispatch({ type: "PLAY_TRACK", id });
@@ -1106,7 +1112,7 @@ export async function runPlayer(win: Window & typeof globalThis, host: Host): Pr
       if (!w) continue;
       windows[id] = { position: { ...w.position }, shadeMode: !!w.shade, closed: !w.open, size: [w.size[0], w.size[1]] };
     }
-    savePrefs({ ...loadPrefs(), windows, doubled: !!st.display.doubled, followContext });
+    savePrefs({ ...loadPrefs(), windows, doubled: !!st.display.doubled });
   };
 
   // First sync: show whatever Spotify is playing (its playlist/album, or the queue).
@@ -1141,5 +1147,5 @@ export async function runPlayer(win: Window & typeof globalThis, host: Host): Pr
     host.onClosed();
   }
   // Expose for debugging from DevTools in the player window.
-  (win as any).__wsp = { fitLog, webamp, sp, analyser, loadContext, openLibrary, setFollowContext: (v: boolean) => (followContext = v) };
+  (win as any).__wsp = { fitLog, webamp, sp, analyser, loadContext, openLibrary };
 }

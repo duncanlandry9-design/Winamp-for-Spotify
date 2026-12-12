@@ -37,7 +37,6 @@ interface Analysis {
 export class SampleAnalyser {
   fftSize = 1024;
   smoothingTimeConstant = 0;
-  readonly sampleRate = HELPER_RATE;
 
   private ring = new Float32Array(RING);
   private w = 0; // next write position (monotonic)
@@ -100,10 +99,6 @@ export class SampleAnalyser {
       arr[i] = v < 0 ? 0 : v > 255 ? 255 : v;
     }
   }
-
-  // Only here so the object also satisfies code that pokes these.
-  connect() {}
-  disconnect() {}
 
   // ---------------------------------------------------------- synthesis
 

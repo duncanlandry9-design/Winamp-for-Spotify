@@ -64,7 +64,7 @@ Open or close the player with the **Winamp** button at the right of Spotify's pl
 | Media library | Open it with **Eject**, the **L** key, or the playlist's **LIST** button. It lists Now Playing, the play queue, Liked Songs, your playlists (folders too) and saved albums. **Enter** shows a list in the playlist without interrupting the music. **Double-click** or **Shift+Enter** shows it and starts playing. Type to filter. |
 | ADD → URL | Paste a Spotify track, album or playlist link to add its songs. |
 | Winamp logo | The logo at the bottom right of the main window saves the current song to **Liked Songs**, or removes it. So does the **H** key. The scrolling text confirms. |
-| Visualizer | The bars and the oscilloscope. The bars measure loudness the way your ears do (in decibels), so quiet songs and low volume still move them. See [the visualizer helper](#the-visualizer-helper-optional). |
+| Visualizer | The bars and the oscilloscope. The bars are spaced the way you hear pitch, with bass on the left and treble on the right, and measure loudness in decibels, like modern analysers. See [the visualizer helper](#the-visualizer-helper-optional). |
 | kbps / kHz | Spotify's actual stream quality: **24**, **96**, **160** or **320** kbps (Settings → Audio quality), or **16L** / **24L** for Lossless (16-bit or 24-bit). kHz is always 44 (Spotify streams at 44.1 kHz). Podcasts and other streams Spotify gives no quality for keep Winamp's default numbers. |
 | Balance slider | Does nothing: Spotify has no balance control. |
 
@@ -171,6 +171,7 @@ $env:GOOS="windows"; $env:GOARCH="amd64"; go build -buildvcs=false -trimpath -ld
 | Player stays above every window | The helper isn't running. Run **install-visualizer-helper.cmd** again (it also restarts the helper), then reopen the player. |
 | Skins from the folder don't show | Run `sync-skins.cmd`, then reopen the player. Needed again after `spicetify apply` or a Spotify update. |
 | "Failed to download skin" for a skin from the folder | Run `sync-skins.cmd` again, then reopen the player. Older versions copied names with spaces, which Spotify can't serve. |
+| A skin won't load ("too large") | Skins over 20 MB, or that would unpack to over 50 MB, are refused so a broken or booby-trapped file can't freeze Spotify. Real Winamp skins are far smaller; try another copy of the skin. |
 | Equalizer does nothing | Make sure the **ON** button is lit, and use the 6 middle sliders. Spotify's equalizer also needs to be available in Settings → Playback. |
 | Something else | Run `spicetify enable-devtools`, open DevTools in Spotify (Ctrl+Shift+I), and look for messages starting with `[winamp]`. |
 

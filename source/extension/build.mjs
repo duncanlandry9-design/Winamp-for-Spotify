@@ -12,16 +12,30 @@ const minify = !process.argv.includes("--dev");
 // barely moves them). The analyser gets float samples instead of 8-bit ones, so quiet
 // audio keeps its detail. Each FFT bin maps DB_FLOOR..DB_FLOOR+DB_RANGE onto the main
 // window's 0..15 px bars, rescaled for the smaller bar areas (maxHeight 5 or 10).
-// Webamp keeps bar heights in an Int16Array, so they stay whole pixels. Winamp's treble
-// lift (the FFT's "equalize" table, up to ~30 dB less bass) is left out, so the bars
-// follow the music's real balance like other analysers: full-scale music sits at about
-// +19..+40 dB here, -40 dBFS music at about 6 px, and digital silence at 0.
-const DB_FLOOR = -50, DB_RANGE = 80;
+// Webamp keeps bar heights in an Int16Array, so they stay whole pixels. No treble lift
+// (the FFT's "equalize" table): with bars spaced by pitch it isn't needed. 60 dB like
+// Soranix: full-scale music reaches the top, -40 dBFS music about 1 px, silence 0.
+// Bars are spaced evenly in pitch from 47 Hz to 17 kHz like Soranix (Webamp's mostly
+// log layout gave bass one bar and spent the last on 19-22 kHz, which Spotify doesn't send).
+// Each bar shows the loudest FFT bin in its range, like Soranix (Webamp
+// read single points, which at high pitch are ~8 bins apart and missed narrow sounds).
+// The 1024-point FFT has 43 Hz bins, so the lowest 2 bars often match.
+const DB_FLOOR = -30, DB_RANGE = 60;
+const BAND_LO = 47 * 1024 / 44100, BAND_HI = 17000 * 1024 / 44100; // in FFT bins
 const WEBAMP_PATCHES = [
   [/const (\w)=new Uint8Array\(1024\);(\w)\.getByteTimeDomainData\(\1\);for\(let (\w)=0;\3<\1\.length;\3\+\+\)(\w)\[\3\]=\(\1\[\3\]-128\)\/24/g,
     (_, a, an, i, t) => `const ${a}=new Float32Array(1024);${an}.getFloatTimeDomainData(${a});for(let ${i}=0;${i}<${a}.length;${i}++)${t}[${i}]=${a}[${i}]*128/24`],
   [/(\w)\[(\w)\]=Math\.sqrt\((\w)\[\2\]\*\3\[\2\]\+(\w)\[\2\]\*\4\[\2\]\)\*\(this\.equalize\?this\.equalize\[\2\]:1\)/g,
     (_, o, i, re, im) => `${o}[${i}]=Math.max(0,(20*Math.log10(Math.sqrt(${re}[${i}]*${re}[${i}]+${im}[${i}]*${im}[${i}])+1e-9)-(${DB_FLOOR}))*15/${DB_RANGE})`],
+  [/(\w)=(\w)\/\((\w)-1\)\*511\*\(1-\.91\)\+\.91\*Math\.pow\(10,\w\);let (\w)=Math\.floor\(\1\),(\w)=Math\.ceil\(\1\);if\(.*?this\.sample\[\2\]=\w\*this\.outSpectralData\[\4\]\+\w\*this\.outSpectralData\[\5\]\}/g,
+    (_, n, i, t, a, r) => {
+      const at = (k) => `${BAND_LO}*Math.pow(${BAND_HI / BAND_LO},${k}/(${t}-1))`;
+      return `${n}=${at(i)};let ${a}=Math.min(511,Math.floor(${n})),${r}=Math.min(512,Math.max(${a}+1,Math.floor(${at(`(${i}+1)`)})));` +
+        `for(this.sample[${i}]=0;${a}<${r};${a}++)this.sample[${i}]=Math.max(this.sample[${i}],this.outSpectralData[${a}])`;
+    }],
+  // A wide bar is 4 sample points: take the loudest, not the average, so a narrow sound isn't cut to a quarter.
+  [/this\.uVar12=\(this\.sample\[this\.chunk\+3\]\+this\.sample\[this\.chunk\+2\]\+this\.sample\[this\.chunk\+1\]\+this\.sample\[this\.chunk\]\)\/4/g,
+    () => "this.uVar12=Math.max(this.sample[this.chunk+3],this.sample[this.chunk+2],this.sample[this.chunk+1],this.sample[this.chunk])"],
   [/this\.saData\[(\w)\]>=(\w)&&\(this\.saData\[\1\]=\2\)/g,
     (_, i, n) => `this.saData[${i}]=this.saData[${i}]*${n}/15,this.saData[${i}]>=${n}&&(this.saData[${i}]=${n})`],
   // Visualizer at ~60 fps instead of the screen's rate (144 Hz screens drew every bar 144
