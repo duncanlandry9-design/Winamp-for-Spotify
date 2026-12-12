@@ -1,4 +1,6 @@
 *.cmd text eol=crlf
+# LF everywhere: CRLF source builds a different WinampVisHelper.exe, and the README lists its SHA-256.
+source/helper/** text eol=lf
 *.wsz binary
 *.exe binary
 *.png binary

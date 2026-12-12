@@ -30,6 +30,8 @@ const (
 	wsGUID           = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 	frameTarget      = 1024 // samples per WebSocket message (~23 ms at 44.1 kHz)
 	spotifyAppOrigin = "https://xpui.app.spotify.com"
+	maxClients       = 4       // one player window needs one; more is a misbehaving client
+	maxLogSize       = 1 << 20 // the log starts over past this, so it can't fill the disk
 )
 
 var anyOrigin = flag.Bool("any-origin", false, "accept WebSocket connections from any page (debugging only)")
@@ -49,9 +51,13 @@ type hub struct {
 
 func newHub() *hub { return &hub{clients: map[*client]struct{}{}} }
 
-func (h *hub) add(c *client) {
+// add registers c, or returns false when maxClients are already connected.
+func (h *hub) add(c *client) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if len(h.clients) >= maxClients {
+		return false
+	}
 	h.clients[c] = struct{}{}
 	if len(h.clients) == 1 {
 		h.stop = make(chan struct{})
@@ -62,6 +68,7 @@ func (h *hub) add(c *client) {
 		}(h.stop, h.done)
 		log.Printf("client connected: capture started")
 	}
+	return true
 }
 
 func (h *hub) remove(c *client) {
@@ -128,7 +135,7 @@ func (h *hub) serveWS(w http.ResponseWriter, r *http.Request) {
 	}
 	origin := r.Header.Get("Origin")
 	if !originAllowed(origin) {
-		log.Printf("rejected WebSocket from origin %q", origin)
+		logRejection("rejected WebSocket from origin %q", origin)
 		http.Error(w, "origin not allowed", http.StatusForbidden)
 		return
 	}
@@ -142,8 +149,15 @@ func (h *hub) serveWS(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "hijack unsupported", http.StatusInternalServerError)
 		return
 	}
+	c := &client{ch: make(chan []byte, 32)}
+	if !h.add(c) {
+		logRejection("rejected WebSocket from %q: %d clients already connected", origin, maxClients)
+		http.Error(w, "too many clients", http.StatusServiceUnavailable)
+		return
+	}
 	conn, rw, err := hj.Hijack()
 	if err != nil {
+		h.remove(c)
 		return
 	}
 	sum := sha1.Sum([]byte(key + wsGUID))
@@ -151,12 +165,11 @@ func (h *hub) serveWS(w http.ResponseWriter, r *http.Request) {
 	resp := "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + accept + "\r\n\r\n"
 	if _, err := rw.WriteString(resp); err != nil || rw.Flush() != nil {
 		conn.Close()
+		h.remove(c)
 		return
 	}
 	log.Printf("WebSocket client from %s", origin)
 
-	c := &client{ch: make(chan []byte, 32)}
-	h.add(c)
 	var once sync.Once
 	closeAll := func() { once.Do(func() { conn.Close(); h.remove(c) }) }
 
@@ -197,6 +210,28 @@ func (h *hub) serveWS(w http.ResponseWriter, r *http.Request) {
 	}()
 }
 
+var rejections struct {
+	mu      sync.Mutex
+	last    time.Time
+	skipped int
+}
+
+// logRejection logs at most one refused connection a minute: any web page can
+// try to connect over and over, and each attempt must not cost a log line.
+func logRejection(format string, args ...any) {
+	rejections.mu.Lock()
+	defer rejections.mu.Unlock()
+	if time.Since(rejections.last) < time.Minute {
+		rejections.skipped++
+		return
+	}
+	if rejections.skipped > 0 {
+		log.Printf("(%d more refused connections not logged)", rejections.skipped)
+	}
+	rejections.last, rejections.skipped = time.Now(), 0
+	log.Printf(format, args...)
+}
+
 func headerHasToken(v, token string) bool {
 	for _, part := range strings.Split(v, ",") {
 		if strings.EqualFold(strings.TrimSpace(part), token) {
@@ -227,15 +262,18 @@ func writeFrame(w io.Writer, opcode byte, payload []byte) error {
 	return nil
 }
 
-// readFrame reads one (client, therefore masked) frame. Fragmented messages
-// are not expected from the extension; continuation frames are just consumed.
+// readFrame reads one client frame. Clients must mask (RFC 6455 5.1), so an
+// unmasked frame ends the connection. Fragmented messages are not expected
+// from the extension; continuation frames are just consumed.
 func readFrame(r io.Reader) (byte, []byte, error) {
 	var h [2]byte
 	if _, err := io.ReadFull(r, h[:]); err != nil {
 		return 0, nil, err
 	}
 	op := h[0] & 0x0F
-	masked := h[1]&0x80 != 0
+	if h[1]&0x80 == 0 {
+		return 0, nil, errors.New("unmasked client frame")
+	}
 	n := uint64(h[1] & 0x7F)
 	switch n {
 	case 126:
@@ -255,19 +293,15 @@ func readFrame(r io.Reader) (byte, []byte, error) {
 		return 0, nil, errors.New("frame too large")
 	}
 	var mask [4]byte
-	if masked {
-		if _, err := io.ReadFull(r, mask[:]); err != nil {
-			return 0, nil, err
-		}
+	if _, err := io.ReadFull(r, mask[:]); err != nil {
+		return 0, nil, err
 	}
 	p := make([]byte, n)
 	if _, err := io.ReadFull(r, p); err != nil {
 		return 0, nil, err
 	}
-	if masked {
-		for i := range p {
-			p[i] ^= mask[i%4]
-		}
+	for i := range p {
+		p[i] ^= mask[i%4]
 	}
 	return op, p, nil
 }
@@ -303,16 +337,38 @@ func dataDir() string {
 	return filepath.Join(d, "WinampForSpotify")
 }
 
+// cappedFile empties the log once it passes maxLogSize. The helper runs for
+// weeks, so checking only at startup isn't enough. log.Logger serializes writes.
+type cappedFile struct {
+	path string
+	f    *os.File
+	size int64
+}
+
+func (c *cappedFile) Write(p []byte) (int, error) {
+	if c.size+int64(len(p)) > maxLogSize {
+		// Reopen empty: on Windows an O_APPEND handle has no right to Truncate.
+		if nf, err := os.Create(c.path); err == nil {
+			c.f.Close()
+			c.f, c.size = nf, 0
+		}
+	}
+	n, err := c.f.Write(p)
+	c.size += int64(n)
+	return n, err
+}
+
 func setupLog() {
 	dir := dataDir()
 	_ = os.MkdirAll(dir, 0o755)
 	p := filepath.Join(dir, "helper.log")
-	if fi, err := os.Stat(p); err == nil && fi.Size() > 1<<20 {
-		_ = os.Remove(p)
-	}
 	f, err := os.OpenFile(p, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 	if err == nil {
-		log.SetOutput(io.MultiWriter(f, os.Stderr))
+		cf := &cappedFile{path: p, f: f}
+		if fi, err := f.Stat(); err == nil {
+			cf.size = fi.Size()
+		}
+		log.SetOutput(io.MultiWriter(cf, os.Stderr))
 	}
 	log.SetFlags(log.LstdFlags | log.Lmicroseconds)
 }
@@ -321,6 +377,7 @@ func main() {
 	install := flag.Bool("install", false, "copy to %LOCALAPPDATA%\\WinampForSpotify and start it with Windows")
 	uninstall := flag.Bool("uninstall", false, "stop starting it with Windows")
 	flag.Parse()
+	hardenDLLSearch()
 
 	if *install {
 		doInstall()

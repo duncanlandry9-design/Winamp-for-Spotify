@@ -133,7 +133,6 @@ var (
 	enumPIDs   map[uint32]bool
 	enumTitle  string
 	enumByName uintptr // title is exactly the player's
-	enumByPart uintptr // title contains it (a song named "...Winamp..." can match the main window)
 	enumByTop  uintptr
 	enumCB     = syscall.NewCallback(func(hwnd, _ uintptr) uintptr {
 		if v, _, _ := procIsWindowVisible.Call(hwnd); v == 0 {
@@ -156,10 +155,10 @@ var (
 		var buf [256]uint16
 		procGetWindowTextW.Call(hwnd, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
 		title := syscall.UTF16ToString(buf[:])
+		// Exact match only: a partial match could pick Spotify's main window,
+		// whose title is the current song.
 		if enumTitle != "" && title == enumTitle && enumByName == 0 {
 			enumByName = hwnd
-		} else if enumTitle != "" && strings.Contains(title, enumTitle) && enumByPart == 0 {
-			enumByPart = hwnd
 		}
 		if ex&wsExTopmost != 0 && enumByTop == 0 {
 			enumByTop = hwnd
@@ -169,8 +168,8 @@ var (
 )
 
 // findPlayerWindow returns the Winamp player's window: a Spotify window titled
-// exactly like the player, else one whose title contains it, else Spotify's
-// (only) topmost window, which is the Picture-in-Picture window.
+// exactly like the player, else Spotify's (only) topmost window, which is the
+// Picture-in-Picture window.
 func findPlayerWindow(title string) uintptr {
 	enumMu.Lock()
 	defer enumMu.Unlock()
@@ -178,12 +177,10 @@ func findPlayerWindow(title string) uintptr {
 	if len(enumPIDs) == 0 {
 		return 0
 	}
-	enumTitle, enumByName, enumByPart, enumByTop = title, 0, 0, 0
+	enumTitle, enumByName, enumByTop = title, 0, 0
 	procEnumWindows.Call(enumCB, 0)
-	for _, h := range []uintptr{enumByName, enumByPart} {
-		if h != 0 {
-			return h
-		}
+	if enumByName != 0 {
+		return enumByName
 	}
 	return enumByTop
 }

@@ -41,6 +41,12 @@ type AnyObj = any; // Spotify internals are untyped by nature.
 const PAGE = 500;
 const MAX_TRACKS = 10000;
 
+/** The base62 id at the end of a spotify uri, or null if it isn't one (never put anything else in a Web API url). */
+function uriId(uri: string): string | null {
+  const id = uri.split(":").pop() ?? "";
+  return /^[A-Za-z0-9]{22}$/.test(id) ? id : null;
+}
+
 export class Spotify {
   constructor(private S: AnyObj) {}
 
@@ -387,8 +393,9 @@ export class Spotify {
       }
     }
     // Fallback: public Web API through Spotify's own authenticated client.
-    const id = uri.split(":").pop();
+    const id = uriId(uri);
     const out: SpTrack[] = [];
+    if (!id) return out;
     let url: string | null = `https://api.spotify.com/v1/albums/${id}/tracks?limit=50`;
     const meta = await this.S.CosmosAsync.get(`https://api.spotify.com/v1/albums/${id}`).catch(() => null);
     while (url && out.length < MAX_TRACKS) {
@@ -411,10 +418,11 @@ export class Spotify {
   }
 
   /** Metadata for loose track uris (queue items, pasted links). */
-  async trackMeta(uris: string[]): Promise<SpTrack[]> {
+  async trackMeta(allUris: string[]): Promise<SpTrack[]> {
     const out: SpTrack[] = [];
+    const uris = allUris.filter((u) => uriId(u));
     for (let i = 0; i < uris.length; i += 50) {
-      const ids = uris.slice(i, i + 50).map((u) => u.split(":").pop());
+      const ids = uris.slice(i, i + 50).map(uriId);
       try {
         const res: AnyObj = await this.S.CosmosAsync.get(`https://api.spotify.com/v1/tracks?ids=${ids.join(",")}`);
         for (const tr of res?.tracks ?? []) {

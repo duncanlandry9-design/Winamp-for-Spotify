@@ -27,6 +27,7 @@ const SEG_W = 25;
 const SEG_H = 29;
 const SHADE_H = 14;
 const REF_TAG = "#wsp=";
+const MAX_SKIN_BYTES = 20 * 1024 * 1024;
 
 type WindowId = "main" | "equalizer" | "playlist";
 const WINDOW_IDS: WindowId[] = ["main", "equalizer", "playlist"];
@@ -182,8 +183,12 @@ export async function runPlayer(win: Window & typeof globalThis, host: Host): Pr
   let pendingSkin: Blob | null = null;
   const jszipWrapper = {
     loadAsync: async (data: any, opts?: any) => {
-      const blob = await data;
-      pendingSkin = blob instanceof Blob ? blob : new Blob([blob]);
+      const raw = await data;
+      const blob: Blob = raw instanceof Blob ? raw : new Blob([raw]);
+      // Real skins are under 1 MB; refuse huge files before unzipping them in
+      // a window that holds the Spotify session.
+      if (blob.size > MAX_SKIN_BYTES) throw new Error(`Skin file too large (${Math.round(blob.size / 1048576)} MB, limit 20 MB)`);
+      pendingSkin = blob;
       const JSZip = require("jszip");
       return JSZip.loadAsync(blob, opts);
     },

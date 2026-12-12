@@ -34,18 +34,19 @@ Click the **Winamp** button in Spotify's playbar, and a small Winamp window open
 
 This gets you everything: the player, the visualizer helper and the skins folder.
 
-1. Download this repository (**Code → Download ZIP**) and unzip it somewhere you'll keep it, for example `Documents\Winamp for Spotify`.
+1. Download **Winamp-for-Spotify-Windows.zip** from the [latest release](https://github.com/duncanlandry9-design/Winamp-for-Spotify/releases/latest) and unzip it somewhere you'll keep it, for example `Documents\Winamp for Spotify`. It has only the files you need. (Downloading this whole repository with **Code → Download ZIP** works too.)
 2. Double-click **install.cmd**. It copies `winamp.js` into Spicetify's Extensions folder, turns it on, runs `spicetify apply`, and copies your skins folder into Spotify.
 3. Optional: double-click **install-visualizer-helper.cmd** for a visualizer that moves to the actual music ([details below](#the-visualizer-helper-optional)).
 
 **macOS and Linux: install from the Spicetify Marketplace (best for macOS and Linux)**
 
-1. In Spotify, open the **Marketplace**, go to **Extensions** and search for **Winamp for Spotify**.
-2. Click **Install**.
+1. In Spotify, open the **Marketplace** and go to **Extensions**.
+2. Set **Sort by** to **Last Updated**, then look for **Winamp for Spotify**. (The Marketplace sorts by stars and its search only looks through the cards already loaded, so a new extension can be hard to find otherwise. Scrolling to the bottom loads more.)
+3. Click **Install**.
 
 This gives you the player. Load skins with right-click → **Skins → Load Skin…**. Without the Windows-only helper, the visualizer imitates the music and the player window stays above other windows.
 
-If you're on Windows and installed from the Marketplace anyway, you can still add the helper and the skins folder: download this repository as in step 1 above, then run only **install-visualizer-helper.cmd** and/or **sync-skins.cmd**. Don't run install.cmd, or you'll have the extension twice.
+If you're on Windows and installed from the Marketplace anyway, you can still add the helper and the skins folder: download the Windows zip as in step 1 above, then run only **install-visualizer-helper.cmd** and/or **sync-skins.cmd**. Don't run install.cmd, or you'll have the extension twice.
 
 Install it from only one place, the Marketplace or this repository, not both.
 
@@ -100,7 +101,7 @@ To go back to the classic skin, right-click → **Skins → `<Base Skin>`**.
 
 **Keep a collection of skins in the menu (installed from this repository)**
 
-1. Put your `.wsz` files in the **skins** folder of this repository.
+1. Put your `.wsz` files in the **skins** folder (next to install.cmd).
 2. Double-click **sync-skins.cmd**.
 3. Close and reopen the Winamp player. Your skins are now listed under right-click → **Skins**, ready to pick any time.
 
@@ -117,7 +118,7 @@ Skins in the skins folder stay on your PC: they're never uploaded if you share o
 **How it works, in plain terms:**
 
 1. Once installed, the helper starts with Windows and waits quietly in the background, using no CPU until you open the Winamp player. You install it once; it keeps working after you close and reopen Spotify or restart your PC.
-2. The helper listens to **Spotify's audio only**: not your microphone, not other apps, nothing else. On older Windows (before Windows 10 version 2004) it can only listen to everything your speakers play.
+2. The helper listens to **Spotify's audio only**: not your microphone, not other apps, nothing else. It never listens to everything your speakers play: on older Windows (before Windows 10 version 2004), which can't single out one app, the visualizer imitates the music instead.
 3. It hands the sound to the Winamp window through a private connection that exists only inside your own PC. Nothing goes to the internet, and nothing is recorded or saved.
 4. It only listens while the Winamp window is open. The rest of the time it just waits for the player to connect.
 
@@ -126,6 +127,18 @@ It also lets the player behave like a normal window: other windows can cover it,
 **Without the helper**, the visualizer imitates the music using Spotify's per-song analysis data (beats, loudness, pitch). If that data isn't available, it stays flat. Everything else works the same.
 
 **Installing it:** double-click **install-visualizer-helper.cmd**. It copies the helper to `%LOCALAPPDATA%\WinampForSpotify`, sets it to start with Windows, and starts it right away. The helper isn't code-signed, so Windows SmartScreen may warn you the first time. Click **More info → Run anyway**. You can check exactly what it does: the full source is in `source/helper`, and it writes a log at `%LOCALAPPDATA%\WinampForSpotify\helper.log`.
+
+**Checking the file is genuine (optional):** every file has a unique fingerprint (its SHA-256). To see the helper's, open PowerShell in the folder you unzipped and run `Get-FileHash WinampVisHelper.exe`. It should show:
+
+```
+6681CF7F456BA84684D9AB817D817752DFF507C1EFA071B142EA7467E457A18D
+```
+
+If it doesn't match, don't run it. To check that it really is built from the published source, install [Go](https://go.dev/dl/) 1.27.4, download this repository (**Code → Download ZIP**), and run this in its `source\helper` folder. It builds a new `WinampVisHelper.exe` there with the same fingerprint:
+
+```powershell
+$env:GOOS="windows"; $env:GOARCH="amd64"; go build -buildvcs=false -trimpath -ldflags "-s -w -H windowsgui" -o WinampVisHelper.exe .
+```
 
 ## Good to know
 
@@ -333,8 +346,8 @@ taskkill /IM WinampVisHelper.exe /F >nul 2>&1
 Everything is in `source/`:
 
 - `source/extension`: the extension (TypeScript). Run `npm ci`, then `node build.mjs`, and copy `dist/winamp.js` to the repository root.
-- `source/helper`: the visualizer helper (Go, standard library only). In that folder, build it into the repository root with:
-  `go build -trimpath -ldflags "-s -w -H windowsgui" -o ../../WinampVisHelper.exe .`
+- `source/helper`: the visualizer helper (Go 1.27.4, standard library only). In that folder, build it into the repository root with:
+  `go build -buildvcs=false -trimpath -ldflags "-s -w -H windowsgui" -o ../../WinampVisHelper.exe .` (on Windows; elsewhere set `GOOS=windows GOARCH=amd64`). This gives the exact file whose fingerprint is listed [above](#the-visualizer-helper-optional).
 
 ## License
 
