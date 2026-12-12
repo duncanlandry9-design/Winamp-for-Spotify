@@ -75,7 +75,7 @@ Open or close the player with the **Winamp** button at the right of Spotify's pl
 - **Ctrl+D** is Winamp's double-size mode.
 - Your layout, size and skin are remembered for next time.
 
-**Keyboard shortcuts** (the classic Winamp ones). They work while the Winamp window is the active window: click it first.
+**Keyboard shortcuts** (the classic Winamp ones). **Ctrl+Alt+W** opens or closes the player from Spotify. The rest work while the Winamp window is the active window: click it first.
 
 | Key | Action | Key | Action |
 |---|---|---|---|
@@ -86,6 +86,17 @@ Open or close the player with the **Winamp** button at the right of Spotify's pl
 | B | Next | R | Repeat |
 | ← / → | Seek 5 seconds | ↑ / ↓ | Volume |
 | + / − / 0 | Zoom in / out / reset | Ctrl+D | Double size |
+
+In the media library:
+
+| Key | Action | Key | Action |
+|---|---|---|---|
+| ↑ / ↓ | Move the selection | Page Up / Page Down | Move 10 rows |
+| Enter | Open, or show the list in the playlist | Shift+Enter | Show the list and start playing |
+| Backspace | Go back (when the filter box is empty) | Esc | Close |
+| Any letter | Filter the list | | |
+
+In the **ADD → URL** box, **Enter** adds the link and **Esc** closes it.
 
 ## Skins
 
