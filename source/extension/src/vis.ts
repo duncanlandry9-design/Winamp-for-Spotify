@@ -1,8 +1,9 @@
 // Visualizer audio for Webamp.
 //
-// Webamp's spectrum analyser and oscilloscope only ever call
-// `analyser.getByteTimeDomainData()` and read `fftSize` / `frequencyBinCount`,
-// then run Winamp's own FFT on the samples. So instead of an AudioContext we
+// Webamp's oscilloscope calls `analyser.getByteTimeDomainData()`, its spectrum
+// analyser `getFloatTimeDomainData()` (patched in build.mjs, which also draws
+// the bars in decibels), and both read `fftSize` / `frequencyBinCount`, then
+// run Winamp's own FFT on the samples. So instead of an AudioContext we
 // hand it a tiny object with that surface, backed by a ring buffer of samples.
 //
 // Sample sources, best first:
@@ -16,8 +17,6 @@ const HELPER_PORT = 47201;
 const HELPER_RATE = 44100;
 const RING = 16384; // must be power of two
 const STALE_MS = 400;
-/** Fixed extra gain on every source (~+3 dB): bars sit a little higher across the board. */
-const FLAT_GAIN = 1.4;
 
 type VisSource = "helper" | "analysis" | "none";
 
@@ -48,10 +47,6 @@ export class SampleAnalyser {
   clock: () => { t: number; playing: boolean } = () => ({ t: 0, playing: false });
   analysis: Analysis | null = null;
   helperConnected = false;
-  /** Automatic gain: quiet passages still move the visualizer. */
-  agc = true;
-  private env = 0;
-  private gain = 1;
 
   get frequencyBinCount() {
     return this.fftSize >> 1;
@@ -91,35 +86,8 @@ export class SampleAnalyser {
 
   private tmp = new Float32Array(2048);
 
-  /**
-   * Automatic gain control. Tracks the recent peak level (fast attack, slow
-   * release) and scales the signal towards ~70% of full scale, up to 12x, so
-   * quiet music still draws clearly. Near-silence (< -60 dBFS) is left alone so
-   * a paused track doesn't turn into amplified noise.
-   */
-  private boost(out: Float32Array) {
-    if (this.agc) this.trackGain(out);
-    const g = (this.agc ? this.gain : 1) * FLAT_GAIN;
-    for (let i = 0; i < out.length; i++) {
-      const v = out[i] * g;
-      out[i] = v > 1 ? 1 : v < -1 ? -1 : v;
-    }
-  }
-
-  private trackGain(out: Float32Array) {
-    let peak = 0;
-    for (let i = 0; i < out.length; i++) {
-      const a = out[i] < 0 ? -out[i] : out[i];
-      if (a > peak) peak = a;
-    }
-    this.env = peak > this.env ? peak : this.env * 0.98 + peak * 0.02;
-    const target = this.env < 0.001 ? 1 : Math.min(12, Math.max(1, 0.7 / this.env));
-    this.gain += (target - this.gain) * (target < this.gain ? 0.5 : 0.08);
-  }
-
   getFloatTimeDomainData(arr: Float32Array) {
     this.latest(arr);
-    this.boost(arr);
   }
 
   getByteTimeDomainData(arr: Uint8Array) {
@@ -127,7 +95,6 @@ export class SampleAnalyser {
     if (this.tmp.length < n) this.tmp = new Float32Array(n);
     const f = this.tmp.subarray(0, n);
     this.latest(f);
-    this.boost(f);
     for (let i = 0; i < n; i++) {
       const v = 128 + f[i] * 128;
       arr[i] = v < 0 ? 0 : v > 255 ? 255 : v;

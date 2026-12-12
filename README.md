@@ -64,7 +64,8 @@ Open or close the player with the **Winamp** button at the right of Spotify's pl
 | Media library | Open it with **Eject**, the **L** key, or the playlist's **LIST** button. It lists Now Playing, the play queue, Liked Songs, your playlists (folders too) and saved albums. **Enter** shows a list in the playlist without interrupting the music. **Double-click** or **Shift+Enter** shows it and starts playing. Type to filter. |
 | ADD → URL | Paste a Spotify track, album or playlist link to add its songs. |
 | Winamp logo | The logo at the bottom right of the main window saves the current song to **Liked Songs**, or removes it. So does the **H** key. The scrolling text confirms. |
-| Visualizer | The bars and the oscilloscope. See [the visualizer helper](#the-visualizer-helper-optional). |
+| Visualizer | The bars and the oscilloscope. The bars measure loudness the way your ears do (in decibels), so quiet songs and low volume still move them. See [the visualizer helper](#the-visualizer-helper-optional). |
+| kbps / kHz | Spotify's actual stream quality: **24**, **96**, **160** or **320** kbps (Settings → Audio quality), or **16L** / **24L** for Lossless (16-bit or 24-bit). kHz is always 44 (Spotify streams at 44.1 kHz). Podcasts and other streams Spotify gives no quality for keep Winamp's default numbers. |
 | Balance slider | Does nothing: Spotify has no balance control. |
 
 **Moving and sizing the window**

@@ -55,6 +55,9 @@ export function decodeRef(url: string | null | undefined): TrackRef | null {
   }
 }
 
+/** Spotify's bitrate level → Winamp's kbps display (lossless shows its bit depth). */
+const KBPS: Record<number, number | string> = { 1: 24000, 2: 96000, 3: 160000, 4: 320000, 5: "16L", 6: "24L" };
+
 function toWebampTrack(t: SpTrack) {
   return {
     url: encodeRef(t),
@@ -406,6 +409,11 @@ export async function runPlayer(win: Window & typeof globalThis, host: Host): Pr
     // mousedown; each flip remounts the title-bar buttons and eats the click.
     // In a dedicated player window "no window focused" is meaningless: ignore it.
     if (action && action.type === "SET_FOCUSED_WINDOW" && action.window == null) return undefined;
+    // Webamp makes up 192 kbps for every track: show Spotify's real stream quality.
+    if (action?.type === "SET_MEDIA_TAGS") {
+      const kbps = KBPS[sp.quality()];
+      if (kbps != null) action = { ...action, bitrate: kbps, sampleRate: 44100 };
+    }
     const res = next(action);
     if (!action || typeof action !== "object") return res;
     const st = store.getState();
@@ -595,9 +603,21 @@ export async function runPlayer(win: Window & typeof globalThis, host: Host): Pr
     });
   }
 
+  // The quality can change mid-song (Spotify's "Automatic" setting): retag the current track.
+  let qualityKey = "";
+  function syncQuality() {
+    const q = sp.quality();
+    const id = currentId();
+    const t = id != null ? store.getState().tracks[id] : null;
+    if (KBPS[q] == null || !t || qualityKey === `${id}:${q}:${t.kbps}`) return;
+    dispatch({ type: "SET_MEDIA_TAGS", id, title: t.title, artist: t.artist, album: t.album, albumArtUrl: t.albumArtUrl, numberOfChannels: 2 });
+    qualityKey = `${id}:${q}:${store.getState().tracks[id!]?.kbps}`;
+  }
+
   function syncState() {
     if (disposed) return;
     syncTrack();
+    syncQuality();
     const st = sp.state();
     const ws = store.getState();
     mirror(() => {

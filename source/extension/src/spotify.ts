@@ -83,6 +83,12 @@ export class Spotify {
     };
   }
 
+  /** Stream quality: 1 low, 2 normal, 3 high, 4 very high, 5 lossless, 6 lossless 24-bit; 0 unknown. */
+  quality(): number {
+    const st = this.player?._state ?? this.S?.Player?.data;
+    return Number(st?.playbackQuality?.bitrateLevel) || 0;
+  }
+
   progressMs(): number {
     try {
       return Math.max(0, Number(this.S.Player.getProgress()) || 0);
